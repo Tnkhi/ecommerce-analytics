@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Commercial Performance Overview</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #1a1a2e;
+      --surface: #16213e;
+      --card: #0f3460;
+      --card2: #1a1a3e;
+      --accent: #4fc3f7;
+      --accent2: #f5a623;
+      --accent3: #4dffb4;
+      --text: #e0e0e0;
+      --muted: #7a8299;
+      --border: #2a2a4a;
+      --danger: #ff6b6b;
+      --success: #4dffb4;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height:100vh; }
+
+    /* HEADER */
+    .header { background: linear-gradient(135deg, #0d0d1a 0%, #1a1a3e 100%); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .logo { display:flex; align-items:center; gap:10px; }
+    .logo-dot { width:10px; height:10px; border-radius:50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .logo-text { font-size:16px; font-weight:700; color:#fff; letter-spacing:0.05em; }
+    .logo-sub { font-size:11px; color:var(--muted); margin-top:1px; }
+    .header-right { display:flex; align-items:center; gap:12px; }
+    .last-update { font-size:11px; color:var(--muted); }
+    .btn-refresh { background:transparent; border:1px solid var(--border); color:var(--accent); padding:6px 14px; border-radius:6px; font-size:12px; cursor:pointer; transition:all .2s; }
+    .btn-refresh:hover { background:var(--card); }
+    .btn-pdf { background:var(--accent); color:#0d0d1a; border:none; padding:8px 16px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer; transition:all .2s; }
+    .btn-pdf:hover { opacity:.85; }
+
+    /* FILTER BAR */
+    .filter-bar { background: var(--surface); border-bottom:1px solid var(--border); padding: 12px 2rem; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+    .filter-btn { background:transparent; border:1px solid var(--border); color:var(--muted); padding:5px 14px; border-radius:20px; font-size:12px; cursor:pointer; transition:all .2s; }
+    .filter-btn:hover { border-color:var(--accent); color:var(--accent); }
+    .filter-btn.active { background:var(--accent); color:#0d0d1a; border-color:var(--accent); font-weight:600; }
+
+    /* MAIN LAYOUT */
+    .main { padding:1.5rem 2rem; max-width:1400px; margin:0 auto; }
+
+    /* KPI CARDS */
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:1.5rem; }
+    .kpi-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.25rem; position:relative; overflow:hidden; transition:transform .2s; }
+    .kpi-card:hover { transform:translateY(-2px); }
+    .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+    .kpi-card.blue::before { background:linear-gradient(90deg,#4fc3f7,#0288d1); }
+    .kpi-card.gold::before { background:linear-gradient(90deg,#f5a623,#e65100); }
+    .kpi-card.green::before { background:linear-gradient(90deg,#4dffb4,#00bfa5); }
+    .kpi-card.purple::before { background:linear-gradient(90deg,#c084fc,#7c3aed); }
+    .kpi-card.red::before { background:linear-gradient(90deg,#ff6b6b,#c62828); }
+    .kpi-icon { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; margin-bottom:10px; font-size:16px; }
+    .kpi-icon.blue { background:#0288d120; color:#4fc3f7; }
+    .kpi-icon.gold { background:#e6510020; color:#f5a623; }
+    .kpi-icon.green { background:#00bfa520; color:#4dffb4; }
+    .kpi-icon.purple { background:#7c3aed20; color:#c084fc; }
+    .kpi-icon.red { background:#c6282820; color:#ff6b6b; }
+    .kpi-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
+    .kpi-value { font-size:28px; font-weight:800; color:#fff; line-height:1; }
+    .kpi-value.sm { font-size:18px; }
+    .kpi-sub { font-size:11px; color:var(--muted); margin-top:4px; }
+    .kpi-trend { position:absolute; top:1rem; right:1rem; font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; }
+    .trend-up { background:#4dffb420; color:#4dffb4; }
+    .trend-down { background:#ff6b6b20; color:#ff6b6b; }
+
+    /* CHARTS SECTION */
+    .section-title { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+    .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    .charts-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:1.5rem; }
+    .charts-row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:1.5rem; }
+    .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.5rem; }
+    .chart-card.wide { grid-column: span 2; }
+    .chart-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem; }
+    .chart-title { font-size:13px; font-weight:600; color:#fff; }
+    .chart-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+    .chart-badge { font-size:10px; padding:3px 10px; border-radius:10px; font-weight:600; }
+    .badge-xaf { background:#4fc3f720; color:#4fc3f7; }
+    .chart-wrapper { position:relative; height:240px; }
+    .chart-wrapper.tall { height:300px; }
+    .chart-wrapper.sm { height:180px; }
+
+    /* CANAL CARDS */
+    .canal-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:1.5rem; }
+    .canal-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.25rem; }
+    .canal-name { font-size:13px; font-weight:700; color:#fff; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+    .canal-dot { width:8px; height:8px; border-radius:50%; }
+    .canal-stat { display:flex; justify-content:space-between; font-size:12px; padding:5px 0; border-bottom:1px solid var(--border); }
+    .canal-stat:last-child { border-bottom:none; }
+    .canal-stat-key { color:var(--muted); }
+    .canal-stat-val { color:#fff; font-weight:600; }
+    .canal-profit { font-size:22px; font-weight:800; margin:8px 0 4px; }
+    .canal-bar { height:4px; background:var(--border); border-radius:2px; margin-top:10px; }
+    .canal-bar-fill { height:4px; border-radius:2px; }
+
+    /* TABLE */
+    .table-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.5rem; margin-bottom:1.5rem; overflow-x:auto; }
+    .table-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:700px; }
+    th { text-align:left; padding:8px 12px; color:var(--muted); font-weight:500; border-bottom:1px solid var(--border); font-size:10px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+    td { padding:10px 12px; border-bottom:1px solid #1a1a2e; color:#ccc; white-space:nowrap; }
+    tr:last-child td { border-bottom:none; }
+    tr:hover td { background:#1a1a2e; }
+    .status-pill { display:inline-block; padding:2px 10px; border-radius:10px; font-size:10px; font-weight:600; }
+    .status-paye { background:#4dffb420; color:#4dffb4; }
+    .status-attente { background:#f5a62320; color:#f5a623; }
+    .status-annule { background:#ff6b6b20; color:#ff6b6b; }
+
+    /* LOADER */
+    .loader-overlay { position:fixed; inset:0; background:#1a1a2e; display:flex; align-items:center; justify-content:center; z-index:100; flex-direction:column; gap:16px; }
+    .loader-spinner { width:48px; height:48px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+    .loader-text { font-size:14px; color:var(--muted); }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .error-banner { background:#ff6b6b20; border:1px solid #ff6b6b; border-radius:8px; padding:12px 16px; font-size:13px; color:#ff6b6b; margin-bottom:1rem; display:none; }
+  </style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div class="loader-overlay" id="loaderOverlay">
+  <div class="loader-spinner"></div>
+  <div class="loader-text">Chargement du dashboard...</div>
+</div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <div>
+      <div class="logo-text">Commercial Performance Overview</div>
+      <div class="logo-sub">E-Commerce Analytics · Star Schema PostgreSQL</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="last-update" id="lastUpdate">—</span>
+    <button class="btn-refresh" onclick="loadAll()">↻ Actualiser</button>
+    <button class="btn-pdf" onclick="exportPDF()">⬇ Export PDF</button>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <span class="filter-label">Sales Channel :</span>
+  <button class="filter-btn active" onclick="setFilter('all', this)">Select all</button>
+  <button class="filter-btn" onclick="setFilter('Magasin', this)">Magasin</button>
+  <button class="filter-btn" onclick="setFilter('Site Web', this)">Site Web</button>
+  <button class="filter-btn" onclick="setFilter('WhatsApp', this)">WhatsApp</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- KPIs -->
+  <div class="section-title">Indicateurs clés de performance</div>
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card blue"><div class="kpi-label">Profit net total</div><div class="kpi-value" id="kpiProfit">—</div><div class="kpi-sub">XAF · ventes payées</div></div>
+    <div class="kpi-card gold"><div class="kpi-label">Chiffre d'affaires</div><div class="kpi-value" id="kpiCA">—</div><div class="kpi-sub">XAF · brut</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Marge nette moy.</div><div class="kpi-value" id="kpiMarge">—</div><div class="kpi-sub">% après frais logistique</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">Panier moyen (AOV)</div><div class="kpi-value" id="kpiAOV">—</div><div class="kpi-sub">XAF · par transaction</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Transactions</div><div class="kpi-value" id="kpiTx">—</div><div class="kpi-sub">ventes payées</div></div>
+    <div class="kpi-card gold"><div class="kpi-label">Unités vendues</div><div class="kpi-value" id="kpiUnites">—</div><div class="kpi-sub">total articles</div></div>
+  </div>
+
+  <!-- CANAL CARDS -->
+  <div class="section-title">Performance par canal de vente</div>
+  <div class="canal-grid" id="canalGrid"></div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="section-title">Analyse graphique</div>
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Net Margin by Product XAF</div><div class="chart-sub">Profit net par produit</div></div>
+        <span class="chart-badge badge-xaf">XAF</span>
+      </div>
+      <div class="chart-wrapper"><canvas id="chartProduit"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Net Margin by Sales Channel XAF</div><div class="chart-sub">Répartition du profit net</div></div>
+        <span class="chart-badge badge-xaf">XAF</span>
+      </div>
+      <div class="chart-wrapper"><canvas id="chartCanal"></canvas></div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2 -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Évolution mensuelle</div><div class="chart-sub">CA vs Profit net</div></div>
+      </div>
+      <div class="chart-wrapper"><canvas id="chartEvolution"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Statuts de paiement</div><div class="chart-sub">Répartition toutes ventes</div></div>
+      </div>
+      <div class="chart-wrapper"><canvas id="chartStatuts"></canvas></div>
+    </div>
+  </div>
+
+  <!-- TRANSACTIONS TABLE -->
+  <div class="section-title">Transactions récentes</div>
+  <div class="table-card">
+    <div class="table-header">
+      <div style="font-size:13px;font-weight:600;color:#fff;">Dernières ventes payées</div>
+      <div style="font-size:11px;color:var(--muted);" id="tableCount">—</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Date</th>
+          <th>Canal</th>
+          <th>Produit</th>
+          <th>Qté</th>
+          <th>Prix unit.</th>
+          <th>Frais log.</th>
+          <th>CA</th>
+          <th>Profit net</th>
+          <th>Marge %</th>
+          <th>Statut</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // ============================================
+  // CONFIG
+  // ============================================
+  const CANAL_COLORS = { 'Magasin': '#4fc3f7', 'Site Web': '#f5a623', 'WhatsApp': '#4dffb4' };
+  const COLORS = ['#4fc3f7','#f5a623','#4dffb4','#c084fc','#ff6b6b','#80ffdb'];
+  let activeFilter = 'all';
+  let allData = {};
+  let charts = {};
+
+  function fmt(n) {
+    if (n === null || n === undefined) return '—';
+    const num = parseFloat(n);
+    if (isNaN(num)) return n;
+    if (Math.abs(num) >= 1_000_000) return (num/1_000_000).toFixed(2) + 'M';
+    if (Math.abs(num) >= 1_000) return (num/1_000).toFixed(1) + 'K';
+    return num.toLocaleString('fr-FR');
+  }
+
+  function fmtFull(n) {
+    return parseFloat(n || 0).toLocaleString('fr-FR');
+  }
+
+  function setFilter(canal, btn) {
+    activeFilter = canal;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderAll();
+  }
+
+  function filterByCanal(arr, key = 'canal_vente') {
+    if (activeFilter === 'all') return arr;
+    return arr.filter(r => r[key] === activeFilter);
+  }
+
+  // ============================================
+  // CHART FACTORY
+  // ============================================
+  function makeChart(id, config) {
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart(document.getElementById(id).getContext('2d'), config);
+  }
+
+  const TOOLTIP = {
+    backgroundColor: '#0f0f1a',
+    titleColor: '#fff',
+    bodyColor: '#aaa',
+    borderColor: '#2a2a4a',
+    borderWidth: 1,
+    padding: 10,
+  };
+
+  const SCALE_DARK = {
+    x: { grid: { color: '#1a1a2e' }, ticks: { color: '#555', font: { size: 10 }, maxRotation: 30, autoSkip: true, maxTicksLimit: 8 } },
+    y: { grid: { color: '#1a1a2e' }, ticks: { color: '#555', font: { size: 10 } } }
+  };
+
+  // ============================================
+  // RENDER FUNCTIONS
+  // ============================================
+  function renderKPIs(kpis) {
+    document.getElementById('kpiProfit').textContent  = fmt(kpis.profit_net);
+    document.getElementById('kpiCA').textContent      = fmt(kpis.chiffre_affaires);
+    document.getElementById('kpiMarge').textContent   = (kpis.marge_pct || 0).toFixed(1) + '%';
+    document.getElementById('kpiAOV').textContent     = fmt(kpis.aov);
+    document.getElementById('kpiTx').textContent      = fmtFull(kpis.nb_transactions);
+    document.getElementById('kpiUnites').textContent  = fmtFull(kpis.total_unites);
+  }
+
+  function renderCanal(data) {
+    const filtered = filterByCanal(data);
+    const maxProfit = Math.max(...filtered.map(d => d.profit_net_total));
+    const totalProfit = filtered.reduce((s, d) => s + d.profit_net_total, 0);
+
+    document.getElementById('canalGrid').innerHTML = filtered.map(d => {
+      const color = CANAL_COLORS[d.canal_vente] || '#888';
+      const pct = totalProfit > 0 ? Math.round(d.profit_net_total / totalProfit * 100) : 0;
+      const barW = maxProfit > 0 ? Math.round(d.profit_net_total / maxProfit * 100) : 0;
+      return `
+        <div class="canal-card">
+          <div class="canal-name">
+            <div class="canal-dot" style="background:${color}"></div>
+            ${d.canal_vente}
+            <span style="margin-left:auto;font-size:11px;color:var(--muted);">${pct}% du profit</span>
+          </div>
+          <div class="canal-profit" style="color:${color}">${fmt(d.profit_net_total)} <span style="font-size:12px;color:var(--muted)">XAF</span></div>
+          <div class="canal-stat"><span class="canal-stat-key">CA total</span><span class="canal-stat-val">${fmt(d.chiffre_affaires_total)} XAF</span></div>
+          <div class="canal-stat"><span class="canal-stat-key">Nb ventes</span><span class="canal-stat-val">${d.nb_ventes}</span></div>
+          <div class="canal-stat"><span class="canal-stat-key">Panier moyen</span><span class="canal-stat-val">${fmt(d.panier_moyen)} XAF</span></div>
+          <div class="canal-stat"><span class="canal-stat-key">Marge moy.</span><span class="canal-stat-val">${d.marge_moyenne_pct}%</span></div>
+          <div class="canal-bar"><div class="canal-bar-fill" style="width:${barW}%;background:${color}"></div></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderChartProduit(data) {
+    const filtered = filterByCanal(data, 'produit_nom').length
+      ? data  // produit data n'a pas canal_vente, on filtre via API
+      : data;
+
+    const labels = filtered.map(d => d.produit_nom);
+    const values = filtered.map(d => d.profit_net_total);
+
+    makeChart('chartProduit', {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Profit net (XAF)',
+          data: values,
+          backgroundColor: COLORS.map(c => c + '88'),
+          borderColor: COLORS,
+          borderWidth: 1.5,
+          borderRadius: 6,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: TOOLTIP },
+        scales: {
+          x: { grid: { color: '#1a1a2e' }, ticks: { color: '#555', font: { size: 10 }, callback: v => fmt(v) } },
+          y: { grid: { display: false }, ticks: { color: '#ccc', font: { size: 11 } } }
+        }
+      }
+    });
+  }
+
+  function renderChartCanal(data) {
+    const filtered = filterByCanal(data);
+    const labels = filtered.map(d => d.canal_vente);
+    const values = filtered.map(d => d.profit_net_total);
+    const colors = labels.map(l => CANAL_COLORS[l] || '#888');
+
+    makeChart('chartCanal', {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: colors.map(c => c + 'cc'),
+          borderColor: colors,
+          borderWidth: 2,
+          hoverOffset: 8,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#aaa', font: { size: 11 }, padding: 16, boxWidth: 12 } },
+          tooltip: {
+            ...TOOLTIP,
+            callbacks: { label: ctx => ` ${ctx.label}: ${fmt(ctx.parsed)} XAF (${Math.round(ctx.parsed / values.reduce((a,b)=>a+b,0)*100)}%)` }
+          }
+        }
+      }
+    });
+  }
+
+  function renderChartEvolution(data) {
+    makeChart('chartEvolution', {
+      type: 'line',
+      data: {
+        labels: data.map(d => d.mois),
+        datasets: [
+          {
+            label: 'Chiffre d\'affaires',
+            data: data.map(d => d.chiffre_affaires),
+            borderColor: '#4fc3f7',
+            backgroundColor: '#4fc3f722',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 5,
+            pointBackgroundColor: '#4fc3f7',
+            pointBorderColor: '#1a1a2e',
+            pointBorderWidth: 2,
+          },
+          {
+            label: 'Profit net',
+            data: data.map(d => d.profit_net),
+            borderColor: '#4dffb4',
+            backgroundColor: '#4dffb412',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 5,
+            pointBackgroundColor: '#4dffb4',
+            pointBorderColor: '#1a1a2e',
+            pointBorderWidth: 2,
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#aaa', font: { size: 11 }, boxWidth: 12 } },
+          tooltip: { ...TOOLTIP, callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)} XAF` } }
+        },
+        scales: {
+          x: { grid: { color: '#1a1a2e' }, ticks: { color: '#555', font: { size: 10 } } },
+          y: { grid: { color: '#1a1a2e' }, ticks: { color: '#555', font: { size: 10 }, callback: v => fmt(v) } }
+        }
+      }
+    });
+  }
+
+  function renderChartStatuts(data) {
+    const colors = { 'Payé': '#4dffb4', 'En attente': '#f5a623', 'Annulé': '#ff6b6b' };
+    makeChart('chartStatuts', {
+      type: 'doughnut',
+      data: {
+        labels: data.map(d => d.statut_paiement),
+        datasets: [{
+          data: data.map(d => d.nb),
+          backgroundColor: data.map(d => (colors[d.statut_paiement] || '#888') + 'cc'),
+          borderColor: data.map(d => colors[d.statut_paiement] || '#888'),
+          borderWidth: 2,
+          hoverOffset: 8,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#aaa', font: { size: 11 }, padding: 16, boxWidth: 12 } },
+          tooltip: TOOLTIP,
+        }
+      }
+    });
+  }
+
+  function renderTable(data) {
+    const filtered = filterByCanal(data);
+    document.getElementById('tableCount').textContent = `${filtered.length} transactions`;
+    const statusClass = { 'Payé': 'status-paye', 'En attente': 'status-attente', 'Annulé': 'status-annule' };
+
+    document.getElementById('tableBody').innerHTML = filtered.slice(0, 30).map(t => `
+      <tr>
+        <td style="color:var(--muted)">${t.id_transaction}</td>
+        <td>${t.date_vente}</td>
+        <td><span style="color:${CANAL_COLORS[t.canal_vente]||'#888'};font-weight:600">${t.canal_vente}</span></td>
+        <td style="color:#fff">${t.produit_nom}</td>
+        <td style="text-align:center">${t.quantite}</td>
+        <td>${fmtFull(t.prix_unitaire)}</td>
+        <td style="color:${t.frais_logistique > 0 ? '#f5a623' : 'var(--muted)'}">${fmtFull(t.frais_logistique)}</td>
+        <td style="color:#4fc3f7;font-weight:600">${fmtFull(t.chiffre_affaires)}</td>
+        <td style="color:#4dffb4;font-weight:600">${fmtFull(t.profit_net)}</td>
+        <td>${t.marge_nette_pct}%</td>
+        <td><span class="status-pill ${statusClass[t.statut_paiement]||''}">${t.statut_paiement}</span></td>
+      </tr>
+    `).join('');
+  }
+
+  // ============================================
+  // LOAD DATA
+  // ============================================
+  async function loadAll() {
+    try {
+      document.getElementById('errorBanner').style.display = 'none';
+      const [kpis, canal, produit, evolution, transactions, statuts] = await Promise.all([
+        fetch('/api/v1/kpis').then(r => r.json()),
+        fetch('/api/v1/canal').then(r => r.json()),
+        fetch('/api/v1/produit').then(r => r.json()),
+        fetch('/api/v1/evolution').then(r => r.json()),
+        fetch('/api/v1/transactions?limit=50').then(r => r.json()),
+        fetch('/api/v1/statuts').then(r => r.json()),
+      ]);
+
+      allData = { kpis, canal, produit, evolution, transactions, statuts };
+      renderAll();
+
+      document.getElementById('lastUpdate').textContent = 'Mis à jour : ' + new Date().toLocaleTimeString('fr-FR');
+      document.getElementById('loaderOverlay').style.display = 'none';
+
+    } catch(e) {
+      document.getElementById('loaderOverlay').style.display = 'none';
+      const banner = document.getElementById('errorBanner');
+      banner.textContent = '❌ Impossible de se connecter à la base de données. Vérifiez que le serveur est lancé et que la DB est peuplée.';
+      banner.style.display = 'block';
+    }
+  }
+
+  function renderAll() {
+    const { kpis, canal, produit, evolution, transactions, statuts } = allData;
+    if (!kpis) return;
+    renderKPIs(kpis);
+    renderCanal(canal);
+    renderChartProduit(produit);
+    renderChartCanal(canal);
+    renderChartEvolution(evolution);
+    renderChartStatuts(statuts);
+    renderTable(transactions);
+  }
+
+  // ============================================
+  // PDF EXPORT
+  // ============================================
+  async function exportPDF() {
+    const btn = document.querySelector('.btn-pdf');
+    btn.textContent = 'Génération...'; btn.disabled = true;
+    try {
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const W = 297; const M = 15;
+
+      // Header
+      pdf.setFillColor(10, 10, 26);
+      pdf.rect(0, 0, W, 30, 'F');
+      pdf.setTextColor(79, 195, 247);
+      pdf.setFontSize(9); pdf.setFont('helvetica', 'bold');
+      pdf.text('COMMERCIAL PERFORMANCE OVERVIEW', M, 12);
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(18);
+      pdf.text('E-Commerce Analytics Dashboard', M, 23);
+      pdf.setTextColor(100, 110, 140);
+      pdf.setFontSize(9); pdf.setFont('helvetica', 'normal');
+      pdf.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} · Canal : ${activeFilter === 'all' ? 'Tous' : activeFilter}`, W - M, 23, { align: 'right' });
+
+      let y = 38;
+
+      // KPIs
+      const kpis = allData.kpis || {};
+      const kpiList = [
+        { label: 'Profit Net Total', value: fmt(kpis.profit_net) + ' XAF' },
+        { label: "Chiffre d'Affaires", value: fmt(kpis.chiffre_affaires) + ' XAF' },
+        { label: 'Marge Nette Moy.', value: (kpis.marge_pct||0).toFixed(1) + '%' },
+        { label: 'Panier Moyen (AOV)', value: fmt(kpis.aov) + ' XAF' },
+        { label: 'Transactions', value: String(kpis.nb_transactions || 0) },
+        { label: 'Unités vendues', value: String(kpis.total_unites || 0) },
+      ];
+      const cw = (W - M*2) / 6;
+      kpiList.forEach(({ label, value }, i) => {
+        const cx = M + i * cw;
+        pdf.setFillColor(15, 15, 30);
+        pdf.roundedRect(cx, y, cw - 3, 20, 3, 3, 'F');
+        pdf.setTextColor(100, 110, 140); pdf.setFontSize(7); pdf.setFont('helvetica', 'normal');
+        pdf.text(label.toUpperCase(), cx + 4, y + 7);
+        pdf.setTextColor(255, 255, 255); pdf.setFontSize(11); pdf.setFont('helvetica', 'bold');
+        pdf.text(value, cx + 4, y + 16);
+      });
+      y += 28;
+
+      // Charts
+      const chartIds = ['chartProduit', 'chartCanal', 'chartEvolution', 'chartStatuts'];
+      const chartW = (W - M*2 - 8) / 2;
+      const chartH = 65;
+
+      pdf.setTextColor(80, 90, 130); pdf.setFontSize(8); pdf.setFont('helvetica', 'bold');
+      pdf.text('GRAPHIQUES', M, y); y += 5;
+
+      for (let i = 0; i < chartIds.length; i++) {
+        const canvas = document.getElementById(chartIds[i]);
+        if (!canvas) continue;
+        const cx = M + (i % 2) * (chartW + 8);
+        const cy = y + Math.floor(i / 2) * (chartH + 6);
+        pdf.setFillColor(15, 15, 30);
+        pdf.roundedRect(cx, cy, chartW, chartH, 3, 3, 'F');
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', cx + 2, cy + 2, chartW - 4, chartH - 4);
+      }
+      y += 2 * (chartH + 6) + 8;
+
+      // Table
+      const txs = filterByCanal(allData.transactions || []).slice(0, 12);
+      if (txs.length && y < 185) {
+        pdf.setTextColor(80, 90, 130); pdf.setFontSize(8); pdf.setFont('helvetica', 'bold');
+        pdf.text('TRANSACTIONS RÉCENTES', M, y); y += 5;
+
+        const headers = ['Date', 'Canal', 'Produit', 'Qté', 'CA (XAF)', 'Profit (XAF)', 'Marge %'];
+        const colW = (W - M*2) / headers.length;
+        pdf.setFillColor(22, 22, 50);
+        pdf.rect(M, y, W - M*2, 7, 'F');
+        pdf.setTextColor(100, 110, 150); pdf.setFontSize(7); pdf.setFont('helvetica', 'bold');
+        headers.forEach((h, i) => pdf.text(h, M + i*colW + 2, y + 5));
+        y += 7;
+
+        txs.forEach((t, ri) => {
+          if (y > 195) return;
+          if (ri % 2 === 0) { pdf.setFillColor(15, 15, 25); pdf.rect(M, y, W - M*2, 6, 'F'); }
+          pdf.setTextColor(180, 185, 200); pdf.setFontSize(7); pdf.setFont('helvetica', 'normal');
+          const row = [t.date_vente, t.canal_vente, t.produit_nom.substring(0,20), String(t.quantite), fmtFull(t.chiffre_affaires), fmtFull(t.profit_net), t.marge_nette_pct+'%'];
+          row.forEach((v, i) => pdf.text(v, M + i*colW + 2, y + 4.5));
+          y += 6;
+        });
+      }
+
+      // Footer
+      pdf.setTextColor(50, 60, 90); pdf.setFontSize(7);
+      pdf.text('E-Commerce Analytics · Pipeline ETL PostgreSQL · Star Schema Architecture', M, 205);
+      pdf.text(new Date().toLocaleString('fr-FR'), W - M, 205, { align: 'right' });
+
+      pdf.save(`commercial_performance_${new Date().toISOString().slice(0,10)}.pdf`);
+    } catch(e) { console.error(e); alert('Erreur PDF : ' + e.message); }
+    btn.textContent = '⬇ Export PDF'; btn.disabled = false;
+  }
+
+  // ============================================
+  // INIT
+  // ============================================
+  loadAll();
+  setInterval(loadAll, 30000); // Auto-refresh toutes les 30s
+</script>
+</body>
+</html>
